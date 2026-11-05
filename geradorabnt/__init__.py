@@ -1,3 +1,3 @@
-from .core import citacaoInLine, citacaoRef, criarBibliografia, limparPasta
+from .core import citacaoInLine, citacaoRef, criarBibliografia, limparPasta, obterDadosABNT
 
-__all__ = ["citacaoInLine", "citacaoRef", "criarBibliografia", "limparPasta"]
+__all__ = ["obterDadosABNT", "citacaoInLine", "citacaoRef", "criarBibliografia", "limparPasta"]

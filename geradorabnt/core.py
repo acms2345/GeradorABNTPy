@@ -499,7 +499,7 @@ def obterAnoPublicacao(dadosJSONSite, soup: BeautifulSoup):
     return None
 
 
-def obterDadosABNT(soup: BeautifulSoup, urlSite:str, tipoCitacaoSolicitado: TipoCitacao | None=None):
+def obterDadosABNT(soup: BeautifulSoup, urlSite:str, debug: bool | None=None, tipoCitacaoSolicitado: TipoCitacao | None=None):
     """
     A presente função coleta os dados necessários para criar a
     citação, conforme o solicitado no CSL.
@@ -591,6 +591,10 @@ def obterDadosABNT(soup: BeautifulSoup, urlSite:str, tipoCitacaoSolicitado: Tipo
     if volumeArtigo is not None:
         dados['volume'] = volumeArtigo
 
+    if debug:
+        print(f"Debug GeradorABNT: Dados extraídos da fonte {urlSite}:")
+        print(dados)
+
     return dados
 
 
@@ -613,8 +617,9 @@ def criarBibliografia(dados_json, idBibliografia, formatador=formatter.plain):
     return bibliografia
 
 
-def citacaoInLine(soup: BeautifulSoup, url: str, pasta: str, formatador=formatter.plain, tipoCitacao: TipoCitacao | None=None, debug: bool = False):
-    dadosABNT = obterDadosABNT(soup=soup, urlSite=url, tipoCitacaoSolicitado=tipoCitacao)
+def citacaoInLine(dadosABNT: dict, pasta: str, formatador=formatter.plain):
+    """Essa função recebe os dados obtidos por  `obterDadosABNT()` e por
+    meio desses cria a citação de texto (modelo (FULANO, 2026)) para a fonte. """
 
     try:
 
@@ -647,9 +652,6 @@ def citacaoInLine(soup: BeautifulSoup, url: str, pasta: str, formatador=formatte
             bibliografia = bibliografiasPorPasta[pasta]
         except KeyError:
             bibliografia = criarBibliografia(dados_json=dadosBibliograficos, idBibliografia=pasta, formatador=formatador)
-
-        if debug:
-            print("DEBUG dadosBibliograficos:", json.dumps(dadosBibliograficos, ensure_ascii=False, indent=2))
 
         
         citacao = Citation([CitationItem(id)])

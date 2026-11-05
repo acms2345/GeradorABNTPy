@@ -1,4 +1,4 @@
-from geradorabnt import citacaoInLine, citacaoRef
+from geradorabnt import citacaoInLine, citacaoRef, obterDadosABNT
 from citeproc import formatter
 import requests
 import re
@@ -8,7 +8,7 @@ from bs4 import BeautifulSoup
 
 while True:
 
-    url = input("Insira a URL da fonte: ")
+    url = input("Insira a URL da fonte (ou digite 'sair' para fechar o programa): ")
 
     if url == 'sair': break
 
@@ -18,7 +18,7 @@ while True:
     }
 
     try:
-        doc = requests.get(url)
+        doc = requests.get(url, headers=headers)
 
         if doc.status_code == 200:
             soup = BeautifulSoup(doc.content, 'html.parser')
@@ -27,17 +27,17 @@ while True:
 
             pasta = unicodedata.normalize('NFKD', pastaEscolha).encode('ASCII', 'ignore').decode('ASCII')
 
-            pasta.replace(" ", "_")
+            pasta = pasta.replace(" ", "_")
 
             pasta = re.sub(r'[\\/*?:"<>|]', "", pasta)
 
             nome_limpo = re.sub(r'[^a-zA-Z0-9_-]', '', pasta)
 
 
+            dadosABNT = obterDadosABNT(soup=soup, urlSite=url)
 
-
-            print(citacaoInLine(soup, url, pasta, formatador=formatter.plain))
-            print(citacaoRef(pasta=pasta, url=url))
+            print(citacaoInLine(dadosABNT=dadosABNT, pasta=nome_limpo, formatador=formatter.plain))
+            print(citacaoRef(pasta=nome_limpo, url=url))
         else:
             print(f"Erro ao ler fonte. Código do erro: {doc.status_code}")
     except (TypeError, AttributeError, KeyError) as excecao:
