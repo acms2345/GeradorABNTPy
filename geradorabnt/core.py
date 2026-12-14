@@ -293,7 +293,7 @@ def obterAutorABNT(soup: BeautifulSoup, dadosSite, nomeSite: str | None = None, 
             'anonymous', 'anon', 'anonimo', 'user', 'usuario', 'guest', 'visitante', 'convidado', 'profile', 'perfil',
             'membro', 'member', 'site', 'website', 'homepage', 'web'
         }
-        if any(palavraBlacklist in provavelNomeAutor.lower() for palavraBlacklist in blacklist_exata): return True
+        if provavelNomeAutor.lower() in blacklist_exata: return True
 
         return False
 
@@ -583,7 +583,7 @@ def obterDadosABNT(soup: BeautifulSoup, urlSite:str, debug: bool | None=None, ti
     tipoCitacao = obterTipoCitacao(dadosSite, soup, doiObtido=doi, tipoSolicitado=tipoCitacaoSolicitado)
     tituloCompleto = obterTituloABNT(soup, dadosSite)
     nomeSite = obterContainerTitleABNT(soup=soup, dadosJSONSite=dadosSite, tipoCitacao=tipoCitacao)
-    publicadorArtigo = obterPublicadorArtigo(soup=soup, containerTitle=nomeSite, dadosJSONLDSite=dadosSite)
+    publicadorArtigo = obterPublicadorArtigo(soup=soup, containerTitle=nomeSite, dadosJSONLDSite=dadosSite, tipo=tipoCitacao)
     anoPublicacao = obterAnoPublicacao(dadosSite, soup)
     autor = obterAutorABNT(soup, dadosSite, nomeSite, urlSite)
         
