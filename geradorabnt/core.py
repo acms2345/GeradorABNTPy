@@ -20,6 +20,24 @@ from typing import Literal, TypeAlias
 
 CAMINHO_CSL = files("geradorabnt").joinpath("ibict-abnt.csl")
 
+def _nome(valor):
+    """Normaliza str | dict | list em str (ou None)."""
+    if isinstance(valor, list):
+        valor = valor[0] if valor else None
+    if isinstance(valor, dict):
+        valor = valor.get("name")
+    if isinstance(valor, str):
+        return valor.strip() or None
+    return None
+
+def _meta(soup, *chaves):
+    """Procura em name= e property=, na ordem das chaves."""
+    for chave in chaves:
+        tag = (soup.find("meta", attrs={"name": chave})
+               or soup.find("meta", attrs={"property": chave}))
+        if tag and tag.get("content", "").strip():
+            return tag["content"].strip()
+    return None
 
 def carregarJSONLD(jsonldsPuros):
     listaJSONLDs = []
@@ -77,12 +95,26 @@ def obterVolumeArtigo(soup: BeautifulSoup):
 
     return None
 
-def obterPublicadorArtigo(soup: BeautifulSoup):
-    metaCitPublisher = soup.find('meta', attrs={'name': 'citation_publisher'})
-    if metaCitPublisher:
-        return metaCitPublisher.get('content')
+def obterPublicadorArtigo(soup, containerTitle, dadosJSONLDSite, tipo=None):
+    candidatos = []
 
-    return None
+    if tipo == "thesis":
+        candidatos.append(_meta(soup, "citation_dissertation_institution"))
+    elif tipo == "report":
+        candidatos.append(_meta(soup, "citation_technical_report_institution"))
+
+    if isinstance(dadosJSONLDSite, dict):
+        candidatos.append(_nome(dadosJSONLDSite.get("publisher")))
+
+    candidatos.append(_meta(soup, "citation_publisher", "publisher",
+                            "DC.publisher", "dc.publisher"))
+
+    publisher = next((c for c in candidatos if c), None)
+
+    if (publisher and containerTitle
+            and publisher.strip().casefold() == containerTitle.strip().casefold()):
+        return None
+    return publisher
 
 TipoCitacao: TypeAlias = Literal[
     "article-newspaper",
@@ -165,6 +197,9 @@ def obterAutorABNT(soup: BeautifulSoup, dadosSite, nomeSite: str | None = None, 
         family_name: str | None = None,
         tipo: str | None = None,
     ) -> dict[str, str] | None:
+        """Focada em nomes de pessoas, é feita a separação do nome em nome ('given') e sobrenome ('family'), 
+        conforme o esperado pelo CSL."""
+
         def limpar(valor: str | None) -> str:
             return valor.strip() if isinstance(valor, str) else ""
 
@@ -250,6 +285,18 @@ def obterAutorABNT(soup: BeautifulSoup, dadosSite, nomeSite: str | None = None, 
             "given": " ".join(tokens[:-1]),
         }
 
+    def palavraEstaNaBlacklist(provavelNomeAutor: str):
+        blacklist_exata = {
+            'admin', 'administrator', 'root', 'system', 'sistema', 'webmaster', 'cms', 'wordpress', 'blogger',
+            'none', 'null', 'nil', 'na', 'not applicable', 'unknown', 'desconhecido', 'undefined', 'indefinido',
+            'teste', 'test', 'author', 'autor', 'editor', 'writer', 'staff', 'contributor', 'contribuidor', 'colaborador',
+            'anonymous', 'anon', 'anonimo', 'user', 'usuario', 'guest', 'visitante', 'convidado', 'profile', 'perfil',
+            'membro', 'member', 'site', 'website', 'homepage', 'web'
+        }
+        if any(palavraBlacklist in provavelNomeAutor.lower() for palavraBlacklist in blacklist_exata): return True
+
+        return False
+
     autor = []
 
     tipo_autor = None
@@ -267,6 +314,8 @@ def obterAutorABNT(soup: BeautifulSoup, dadosSite, nomeSite: str | None = None, 
                     givenName = autorIndividual.get('givenName')
                     familyName = autorIndividual.get('familyName')
 
+                    if palavraEstaNaBlacklist(nomeCompleto): continue
+
                     tipo_autor = autorIndividual.get('@type')
 
                     if nomeCompleto is not None and ((tipo_autor == 'Organization') or (nomeCompleto.strip().lower() == nomeSite.strip().lower())):
@@ -278,17 +327,6 @@ def obterAutorABNT(soup: BeautifulSoup, dadosSite, nomeSite: str | None = None, 
                         continue
 
                 
-                
-                    
-                    # autorPartesNome = nomeCompleto.strip().split()
-                    # autorSobrenome = autorPartesNome[-1].upper()
-                    # autorNomeResto = " ".join(autorPartesNome[:-1])
-
-
-                    # autor.append({
-                    #     'family' : autorSobrenome,
-                    #     'given' : autorNomeResto
-                    # })
                     dictAutor = repartirNomeAutor(nomeCompleto, tipo=tipo_autor, given_name=givenName, family_name=familyName)
 
                     if dictAutor is not None: 
@@ -302,7 +340,7 @@ def obterAutorABNT(soup: BeautifulSoup, dadosSite, nomeSite: str | None = None, 
                 givenName = autorDados.get('givenName')
                 familyName = autorDados.get('familyName')
 
-                if nomeCompleto:
+                if nomeCompleto and not palavraEstaNaBlacklist(nomeCompleto):
                     
                     nomeSiteNorm = (nomeSite or '').strip().lower()
                     if tipo_autor == 'Organization' or (nomeSite is not None and nomeCompleto.strip().lower() == nomeSite.strip().lower()):
@@ -315,19 +353,10 @@ def obterAutorABNT(soup: BeautifulSoup, dadosSite, nomeSite: str | None = None, 
                             'literal' : nomeSite.upper()
                         })
 
-                    # else:
-                    #     autorPartesNome = nomeCompleto.strip().split()
-                    #     autorSobrenome = autorPartesNome[-1].upper()
-                    #     autorNomeResto = " ".join(autorPartesNome[:-1])
-
-                    #     autor.append({
-                    #         'family' : autorSobrenome,
-                    #         'given' : autorNomeResto
-                    #     })
-                dictAutor = repartirNomeAutor(nomeCompleto, tipo=tipo_autor, given_name=givenName, family_name=familyName)
-                
-                if dictAutor is not None: 
-                    autor.append(dictAutor)
+                    dictAutor = repartirNomeAutor(nomeCompleto, tipo=tipo_autor, given_name=givenName, family_name=familyName)
+                    
+                    if dictAutor is not None: 
+                        autor.append(dictAutor)
                 
     
     #Se, mesmo após a verificação do JSON-LD acima, os dados ainda não foram preenchidos...
@@ -363,15 +392,7 @@ def obterAutorABNT(soup: BeautifulSoup, dadosSite, nomeSite: str | None = None, 
                 nomeAutorTesteVerif = ''.join(c for c in unicodedata.normalize('NFD', nomeAutorTesteVerif)
                     if unicodedata.category(c) != 'Mn')
                 
-                blacklist_exata = {
-                    'admin', 'administrator', 'root', 'system', 'sistema', 'webmaster', 'cms', 'wordpress', 'blogger',
-                    'none', 'null', 'nil', 'na', 'not applicable', 'unknown', 'desconhecido', 'undefined', 'indefinido',
-                    'teste', 'test', 'author', 'autor', 'editor', 'writer', 'staff', 'contributor', 'colaborador',
-                    'anonymous', 'anon', 'anonimo', 'user', 'usuario', 'guest', 'visitante', 'convidado', 'profile', 'perfil',
-                    'membro', 'member', 'site', 'website', 'homepage', 'web'
-                }
-
-                if nomeAutorTesteVerif in blacklist_exata: continue
+                if palavraEstaNaBlacklist(nomeAutorTesteVerif): continue
 
                 if len(nomeAutorTesteVerif) < 3 or not any(c.isalpha() for c in nomeAutorTesteVerif):
                     continue
@@ -557,12 +578,12 @@ def obterDadosABNT(soup: BeautifulSoup, urlSite:str, debug: bool | None=None, ti
             if dadosSite is not None: break
 
     doi = obterDOI(soup, dadosSite)  
-    publicadorArtigo = obterPublicadorArtigo(soup)
     volumeArtigo = obterVolumeArtigo(soup)
 
     tipoCitacao = obterTipoCitacao(dadosSite, soup, doiObtido=doi, tipoSolicitado=tipoCitacaoSolicitado)
     tituloCompleto = obterTituloABNT(soup, dadosSite)
     nomeSite = obterContainerTitleABNT(soup=soup, dadosJSONSite=dadosSite, tipoCitacao=tipoCitacao)
+    publicadorArtigo = obterPublicadorArtigo(soup=soup, containerTitle=nomeSite, dadosJSONLDSite=dadosSite)
     anoPublicacao = obterAnoPublicacao(dadosSite, soup)
     autor = obterAutorABNT(soup, dadosSite, nomeSite, urlSite)
         
