@@ -638,9 +638,14 @@ def criarBibliografia(dados_json, idBibliografia, formatador=formatter.plain):
     return bibliografia
 
 
-def citacaoInLine(dadosABNT: dict, pasta: str, formatador=formatter.plain):
+def citacaoInLine(dadosABNT: dict | list[dict], pasta: str, formatador=formatter.plain):
     """Essa função recebe os dados obtidos por  `obterDadosABNT()` e por
     meio desses cria a citação de texto (modelo (FULANO, 2026)) para a fonte. """
+
+    if isinstance(dadosABNT, list):
+        for dictABNT in dadosABNT:
+            citacaoInLine(dadosABNT=dictABNT, pasta=pasta, formatador=formatador)
+            return
 
     try:
 
