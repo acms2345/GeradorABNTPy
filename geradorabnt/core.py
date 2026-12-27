@@ -39,6 +39,14 @@ def _meta(soup, *chaves):
             return tag["content"].strip()
     return None
 
+def _metaComOrigem(soup, *chaves):
+    for chave in chaves:
+        for atributo in ("name", "property"):
+            tag = soup.find("meta", attrs={atributo: chave})
+            if tag and tag.get("content", "").strip():
+                return tag["content"].strip(), f"meta[{atributo}='{chave}']"
+    return None, "ausente"
+
 def carregarJSONLD(jsonldsPuros):
     listaJSONLDs = []
     
@@ -67,54 +75,55 @@ def obterDOI(soup: BeautifulSoup, dadosJSONLDSite):
 
         identifierMeta = dadosJSONLDSite.get('identifier')
         if isinstance(identifierMeta, dict):
-            candidatos.append(identifierMeta.get('value'))
+            candidatos.append((identifierMeta.get('value'), "JSON-LD:identifier.value"))
         elif isinstance(identifierMeta, str):
-            candidatos.append(identifierMeta)
+            candidatos.append((identifierMeta, "JSON-LD:identifier"))
 
         if dadosJSONLDSite.get('@id'):
-            candidatos.append(dadosJSONLDSite.get('@id'))
+            candidatos.append((dadosJSONLDSite.get('@id'), "JSON-LD:@id"))
         if dadosJSONLDSite.get('sameAs'):
-            candidatos.append(dadosJSONLDSite.get('sameAs'))
+            candidatos.append((dadosJSONLDSite.get('sameAs'), "JSON-LD:sameAs"))
 
-        for candidato in candidatos:
+        for candidato, origem in candidatos:
             verificacaoDOI = verificarDOIdeStr(candidato)
             if verificacaoDOI is not None:
-                return verificacaoDOI 
+                return verificacaoDOI, origem 
     
     metadadoDOI = soup.find('meta', attrs={'name': 'citation_doi'})
 
     if metadadoDOI:
-        return metadadoDOI.get('content')
+        return metadadoDOI.get('content'), "meta[name='citation_doi']"
 
-    return None
+    return None, "ausente"
 
 def obterVolumeArtigo(soup: BeautifulSoup):
     metaCitVolume = soup.find('meta', attrs={'name': 'citation_volume'})
     if metaCitVolume is not None:
-        return metaCitVolume.get('content')
+        return metaCitVolume.get('content'), "meta[name='citation_volume']"
 
-    return None
+    return None, "ausente"
 
 def obterPublicadorArtigo(soup, containerTitle, dadosJSONLDSite, tipo=None):
     candidatos = []
 
     if tipo == "thesis":
-        candidatos.append(_meta(soup, "citation_dissertation_institution"))
+        candidatos.append(_metaComOrigem(soup, "citation_dissertation_institution"))
     elif tipo == "report":
-        candidatos.append(_meta(soup, "citation_technical_report_institution"))
+        candidatos.append(_metaComOrigem(soup, "citation_technical_report_institution"))
 
     if isinstance(dadosJSONLDSite, dict):
-        candidatos.append(_nome(dadosJSONLDSite.get("publisher")))
+        candidatos.append((_nome(dadosJSONLDSite.get("publisher")), "JSON-LD:publisher"))
 
-    candidatos.append(_meta(soup, "citation_publisher", "publisher",
+    candidatos.append(_metaComOrigem(soup, "citation_publisher", "publisher",
                             "DC.publisher", "dc.publisher"))
 
-    publisher = next((c for c in candidatos if c), None)
+    publisher, origem = next(((valor, fonte) for valor, fonte in candidatos if valor), (None, "ausente"))
 
     if (publisher and containerTitle
             and publisher.strip().casefold() == containerTitle.strip().casefold()):
-        return None
-    return publisher
+        return None, f"{origem} descartado por ser igual a container-title"
+    
+    return publisher, origem
 
 TipoCitacao: TypeAlias = Literal[
     "article-newspaper",
@@ -141,7 +150,7 @@ def obterTipoCitacao(dadosJSONSite, soup: BeautifulSoup, doiObtido: str | None=N
 
     if tipoSolicitado is not None:
         if tipoSolicitado in TIPOS_CITACAO:
-            return tipoSolicitado
+            return tipoSolicitado, "informado internamente no código"
 
         print("Erro: o tipo de citação solicitado não será usado. Verifique erros de digitação.")
 
@@ -154,36 +163,39 @@ def obterTipoCitacao(dadosJSONSite, soup: BeautifulSoup, doiObtido: str | None=N
         if dadosJSONSite.get('@type'):
             tipoCitacaoDeclarado = dadosJSONSite.get('@type')
             if tipoCitacaoDeclarado in MAPEAMENTOTIPOSCITACAO:
-                return MAPEAMENTOTIPOSCITACAO[tipoCitacaoDeclarado]
+                return MAPEAMENTOTIPOSCITACAO[tipoCitacaoDeclarado], "JSON-LD:@type"
 
     metaCitDissert = soup.find('meta', attrs={'name': 'citation_dissertation_institution'})
     if metaCitDissert is not None:
-        return "thesis"
+        return "thesis", "meta[name='citation_dissertation_institution']"
     
     metaCitTechnReport = soup.find('meta', attrs={'name': 'citation_technical_report_institution'})
     if metaCitTechnReport is not None:
-        return "report"
+        return "report", "meta[name='citation_technical_report_institution']"
     
-    if doiObtido is not None or soup.find('meta', attrs={'name': 'citation_journal_title'}):
-        return "article-journal"
+    if soup.find('meta', attrs={'name': 'citation_journal_title'}):
+        return "article-journal", "meta[name='citation_journal_title']"
+
+    if doiObtido is not None:
+        return "article-journal", "presumido pela presença do DOI"
     
 
-    return 'webpage' #Fallback padrão
+    return 'webpage', "fallback" #Fallback padrão
 
 def obterTituloABNT(soup: BeautifulSoup, dadosJSONSite):
     metaCitTitle = soup.find('meta', attrs={'name': 'citation_title'})
     if metaCitTitle:
-        return metaCitTitle.get('content')
+        return metaCitTitle.get('content'), "meta[name='citation_title']"
     if dadosJSONSite:
         if dadosJSONSite.get('name'):
-            return dadosJSONSite.get('name')
+            return dadosJSONSite.get('name'), "JSON-LD:name"
         if dadosJSONSite.get('headline'):
-            return dadosJSONSite.get('headline')
+            return dadosJSONSite.get('headline'), "JSON-LD:headline"
     if soup.find('h1'):
-        return (soup.find('h1')).get_text()
+        return (soup.find('h1')).get_text(), "<h1>"
     
     #Se tudo falhar...
-    return (soup.title).get_text()
+    return (soup.title).get_text(), "<title>"
 
 def obterAutorABNT(soup: BeautifulSoup, dadosSite, nomeSite: str | None = None, urlSite: str | None = None):
     """Essa função deve retornar o que o ibict-abnt.csl espera:
@@ -298,6 +310,11 @@ def obterAutorABNT(soup: BeautifulSoup, dadosSite, nomeSite: str | None = None, 
         return False
 
     autor = []
+    fontes_autor = []
+
+    def adicionarAutor(dadoAutor, origem):
+        autor.append(dadoAutor)
+        fontes_autor.append(origem)
 
     tipo_autor = None
 
@@ -308,29 +325,31 @@ def obterAutorABNT(soup: BeautifulSoup, dadosSite, nomeSite: str | None = None, 
         
         if autorDados:
             if isinstance(autorDados, list):
-                for autorIndividual in autorDados:
+                for indice, autorIndividual in enumerate(autorDados):
+                    origemAutorIndividual = f"JSON-LD:author[{indice}]"
                     
                     nomeCompleto = autorIndividual.get('name')
                     givenName = autorIndividual.get('givenName')
                     familyName = autorIndividual.get('familyName')
 
-                    if palavraEstaNaBlacklist(nomeCompleto): continue
+                    if nomeCompleto and palavraEstaNaBlacklist(nomeCompleto): continue
 
                     tipo_autor = autorIndividual.get('@type')
 
-                    if nomeCompleto is not None and ((tipo_autor == 'Organization') or (nomeCompleto.strip().lower() == nomeSite.strip().lower())):
+                    if nomeCompleto is not None and nomeSite and ((tipo_autor == 'Organization') or (nomeCompleto.strip().lower() == nomeSite.strip().lower())):
                         tipo_autor = 'Organization'
 
                         nomeCompleto = nomeCompleto.upper()
 
-                        autor.append({'literal' : nomeCompleto})
+                        #autor.append({'literal' : nomeCompleto})
+                        adicionarAutor({'literal' : nomeCompleto}, origemAutorIndividual)
                         continue
 
                 
                     dictAutor = repartirNomeAutor(nomeCompleto, tipo=tipo_autor, given_name=givenName, family_name=familyName)
 
                     if dictAutor is not None: 
-                        autor.append(dictAutor) 
+                        adicionarAutor(dictAutor, origemAutorIndividual) 
                     else: continue
         
             if isinstance(autorDados, dict):
@@ -345,18 +364,14 @@ def obterAutorABNT(soup: BeautifulSoup, dadosSite, nomeSite: str | None = None, 
                     nomeSiteNorm = (nomeSite or '').strip().lower()
                     if tipo_autor == 'Organization' or (nomeSite is not None and nomeCompleto.strip().lower() == nomeSite.strip().lower()):
                         nomeCompleto = nomeCompleto.upper()
-                        autor.append({
-                            'literal' : nomeCompleto
-                        })
+                        adicionarAutor({'literal' : nomeCompleto}, "JSON-LD:author.name")
                     elif nomeSiteNorm and nomeSiteNorm in nomeCompleto:
-                        autor.append({
-                            'literal' : nomeSite.upper()
-                        })
+                        adicionarAutor({'literal' : nomeSite.upper()}, "JSON-LD:author.name")
 
                     dictAutor = repartirNomeAutor(nomeCompleto, tipo=tipo_autor, given_name=givenName, family_name=familyName)
                     
                     if dictAutor is not None: 
-                        autor.append(dictAutor)
+                        adicionarAutor(dictAutor, "JSON-LD:author")
                 
     
     #Se, mesmo após a verificação do JSON-LD acima, os dados ainda não foram preenchidos...
@@ -412,7 +427,7 @@ def obterAutorABNT(soup: BeautifulSoup, dadosSite, nomeSite: str | None = None, 
                 dictAutor = repartirNomeAutor(nome=nomeAutorTesteLimpo)
                                 
                 if dictAutor is not None: 
-                    autor.append(dictAutor)
+                    adicionarAutor(dictAutor, f"meta[{str(seletor.keys())}={str(seletor.values())}]")
 
     if autor == [] and nomeSite is not None:
         #A seguir: verificação de sites institucionais
@@ -427,11 +442,11 @@ def obterAutorABNT(soup: BeautifulSoup, dadosSite, nomeSite: str | None = None, 
         dominioURL = urlparse(url=urlSite).netloc.lower()
 
         if any(dominioURL.endswith(tld) for tld in tlds_institucionais):
-            autor.append({'literal' : nomeSite})
+            adicionarAutor({'literal' : nomeSite}, "nome do site")
 
-            return autor
+            return autor, fontes_autor
 
-    return autor
+    return autor, fontes_autor
 
         
 def obterContainerTitleABNT(soup: BeautifulSoup, dadosJSONSite, tipoCitacao: TipoCitacao):
@@ -445,48 +460,52 @@ def obterContainerTitleABNT(soup: BeautifulSoup, dadosJSONSite, tipoCitacao: Tip
         '''
 
     if tipoCitacao in ('thesis', 'report'):
-        return None
+        return None, "não cabe ao conteúdo coletado"
     elif tipoCitacao == 'article-journal':
         metaCitJournalTitle = soup.find('meta', attrs={'name': 'citation_journal_title'})
         if metaCitJournalTitle:
-            return metaCitJournalTitle.get('content')
+            return metaCitJournalTitle.get('content'), "meta[name='citation_journal_title']"
     
     if dadosJSONSite:
         nomeSiteDados = dadosJSONSite.get('publisher')
 
         if isinstance(nomeSiteDados, str) and nomeSiteDados.strip():
-            return nomeSiteDados.strip()
+            return nomeSiteDados.strip(), "JSON-LD:publisher"
 
         if isinstance(nomeSiteDados, list):
             nomeSiteDados = nomeSiteDados[0] if nomeSiteDados else None
-            return nomeSiteDados.strip() if nomeSiteDados.strip() else None
+            return (nomeSiteDados.strip(), "JSON-LD:publisher") if nomeSiteDados.strip() else (None, "ausente")
 
         if isinstance(nomeSiteDados, dict):
             publisherName = nomeSiteDados.get('name')
             if publisherName:
-                return publisherName
+                return publisherName, "JSON-LD:publisher.name"
             
         if dadosJSONSite.get('name'):
-            return dadosJSONSite.get('name')
+            return dadosJSONSite.get('name'), "JSON-LD:name"
     
     meta_site = soup.find("meta", property="og:site_name")
 
     if meta_site:
         nome_site = meta_site.get("content")
-        return nome_site
+        return nome_site, "meta[og:site_name.content]"
+
+    #Se nenhuma parte acima encontrar valor 
+    # (um caso hipotético e provavelmente impossível de ocorrer)...
+    return None, "ausente"
     
 def obterAnoPublicacao(dadosJSONSite, soup: BeautifulSoup):
     if dadosJSONSite:
         dataPublicacao = dadosJSONSite.get('datePublished')
         if dataPublicacao:
             if isinstance(dataPublicacao, (int, float)):
-                return int(dataPublicacao)
+                return int(dataPublicacao), "JSON-LD:datePublished"
             elif isinstance(dataPublicacao, str):
                 verificacao = re.search(r'\d{4}', dataPublicacao)
                 if verificacao:
-                    return int(verificacao.group(0))
+                    return int(verificacao.group(0)), "JSON-LD:datePublished"
                 try:
-                    return datetime.fromisoformat(dataPublicacao).year
+                    return datetime.fromisoformat(dataPublicacao).year, "JSON-LD:datePublished"
                 except:
                     pass
 
@@ -503,24 +522,36 @@ def obterAnoPublicacao(dadosJSONSite, soup: BeautifulSoup):
         if meta_site:
             anoPublicacao = meta_site.get("content")
             if isinstance(anoPublicacao, (int, float)):
-                return int(anoPublicacao)  
+                return int(anoPublicacao), f"meta[{str(metadado.keys())}={str(metadado.items())}.content]"  
             elif isinstance(anoPublicacao, str):
                 verificacao = re.search(r'\d{4}', anoPublicacao)
                 if verificacao:
-                    return int(verificacao.group(0))
+                    return int(verificacao.group(0)), f"meta[{str(metadado.keys())}={str(metadado.items())}.content]"
                 else:
                     try:
-                        return datetime.fromisoformat(anoPublicacao).year
+                        return datetime.fromisoformat(anoPublicacao).year, f"meta[{str(metadado.keys())}={str(metadado.items())}.content]"
                     except:
                         pass
         else: 
             continue
         
     #Se tudo falhar...
-    return None
-
+    return None, "ausente"
 
 def obterDadosABNT(soup: BeautifulSoup, 
+                   urlSite:str, 
+                   debug: bool | None=None, 
+                   tipoCitacaoSolicitado: TipoCitacao | None=None) -> dict:
+    """Usa o mesmo sistema de `obterDadosABNTComFontes()`, mas retorna apenas
+    os dados a serem usados em `citacaoInLine()`."""
+    
+    dados, _ = obterDadosABNTComFontes(soup=soup, 
+                                       urlSite=urlSite, 
+                                       debug=debug, 
+                                       tipoCitacaoSolicitado=tipoCitacaoSolicitado)
+    return dados
+    
+def obterDadosABNTComFontes(soup: BeautifulSoup, 
                    urlSite:str, 
                    debug: bool | None=None, 
                    tipoCitacaoSolicitado: TipoCitacao | None=None):
@@ -549,6 +580,9 @@ def obterDadosABNT(soup: BeautifulSoup,
     Se tiver, coleta-se as informações com base nele.
 
     Senão, há o fallback individual para cada informação.
+
+    Cada função individual retorna uma tupla de dois valores: 
+    o valor em si e a descrição de sua origem (em string).
     """
 
     #Essa é a estrutura a ser seguida
@@ -580,15 +614,15 @@ def obterDadosABNT(soup: BeautifulSoup,
             
             if dadosSite is not None: break
 
-    doi = obterDOI(soup, dadosSite)  
-    volumeArtigo = obterVolumeArtigo(soup)
+    doi, origemDOI = obterDOI(soup, dadosSite)  
+    volumeArtigo, origemVolumeArtigo = obterVolumeArtigo(soup)
 
-    tipoCitacao = obterTipoCitacao(dadosSite, soup, doiObtido=doi, tipoSolicitado=tipoCitacaoSolicitado)
-    tituloCompleto = obterTituloABNT(soup, dadosSite)
-    nomeSite = obterContainerTitleABNT(soup=soup, dadosJSONSite=dadosSite, tipoCitacao=tipoCitacao)
-    publicadorArtigo = obterPublicadorArtigo(soup=soup, containerTitle=nomeSite, dadosJSONLDSite=dadosSite, tipo=tipoCitacao)
-    anoPublicacao = obterAnoPublicacao(dadosSite, soup)
-    autor = obterAutorABNT(soup, dadosSite, nomeSite, urlSite)
+    tipoCitacao, origemTipoCitacao = obterTipoCitacao(dadosSite, soup, doiObtido=doi, tipoSolicitado=tipoCitacaoSolicitado)
+    tituloCompleto, origemTituloCompleto = obterTituloABNT(soup, dadosSite)
+    nomeSite, origemNomeSite = obterContainerTitleABNT(soup=soup, dadosJSONSite=dadosSite, tipoCitacao=tipoCitacao)
+    publicadorArtigo, origemPublicadorArtigo = obterPublicadorArtigo(soup=soup, containerTitle=nomeSite, dadosJSONLDSite=dadosSite, tipo=tipoCitacao)
+    anoPublicacao, origemAnoPublicacao = obterAnoPublicacao(dadosSite, soup)
+    autor, origemAutor = obterAutorABNT(soup, dadosSite, nomeSite, urlSite)
         
     dataAcessoInfo = date.today()        
 
@@ -619,7 +653,20 @@ def obterDadosABNT(soup: BeautifulSoup,
         print(f"Debug GeradorABNT: Dados extraídos da fonte {urlSite}:")
         print(dados)
 
-    return dados
+    fontesDados = {
+        "author": origemAutor,
+        "title": origemTituloCompleto,
+        "accessed": "data atual",
+        "URL": "URL inserida",
+        "container-title": origemNomeSite,
+        "DOI": origemDOI,
+        'volume': origemVolumeArtigo,
+        'issued': origemAnoPublicacao,
+        "type": origemTipoCitacao,
+        "publisher": origemPublicadorArtigo
+    }
+
+    return dados, fontesDados
 
 
 bibliografiasPorPasta = {} 

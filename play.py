@@ -1,4 +1,4 @@
-from geradorabnt import citacaoInLine, citacaoRef, obterDadosABNT
+from geradorabnt import citacaoInLine, citacaoRef, obterDadosABNTComFontes
 from citeproc import formatter
 import requests
 import re
@@ -34,10 +34,15 @@ while True:
             nome_limpo = re.sub(r'[^a-zA-Z0-9_-]', '', pasta)
 
 
-            dadosABNT = obterDadosABNT(soup=soup, urlSite=url)
+            dadosABNT, dadosOrigem = obterDadosABNTComFontes(soup=soup, urlSite=url)
 
             print(citacaoInLine(dadosABNT=dadosABNT, pasta=nome_limpo, formatador=formatter.plain))
             print(citacaoRef(pasta=nome_limpo, url=url))
+
+            print("ORIGEM DOS DADOS:")
+            for chave, valor in dadosOrigem.items():
+                print(f"{chave}: {valor}")
+
         else:
             print(f"Erro ao ler fonte. Código do erro: {doc.status_code}")
     except (TypeError, AttributeError, KeyError) as excecao:
