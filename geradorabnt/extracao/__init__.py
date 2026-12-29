@@ -100,7 +100,6 @@ def obterDadosABNTComFontes(soup: BeautifulSoup,
     #Montagem da lista para retorno
 
     dados = {
-        "author" : autor,
         "title" : tituloCompleto, 
         "accessed" : {"date-parts": [[dataAcessoInfo.year, dataAcessoInfo.month, dataAcessoInfo.day]]}, 
         "URL" : urlSite,
@@ -109,6 +108,9 @@ def obterDadosABNTComFontes(soup: BeautifulSoup,
         "type" : tipoCitacao,
         "id" : urlSite.lower()
     }
+
+    if autor != []:
+        dados["author"] = autor
 
     if anoPublicacao is not None:
         dados['issued'] = {"date-parts" : [[anoPublicacao]]}
