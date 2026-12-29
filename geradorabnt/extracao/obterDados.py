@@ -5,7 +5,7 @@ import unicodedata
 from urllib.parse import urlparse
 
 
-from .utils import _metaComOrigem, _nome
+from .utils import _metaComOrigem, _nome, _nomeSemURL, _typeParaNo, obterDominio
 from ..tiposCitacao import TIPOS_CITACAO, TipoCitacao
 
 def obterDOI(soup: BeautifulSoup, dadosJSONLDSite):
@@ -70,7 +70,7 @@ def obterPublicadorArtigo(soup, containerTitle, dadosJSONLDSite, tipo=None):
 
     if (publisher and containerTitle
             and publisher.strip().casefold() == containerTitle.strip().casefold()):
-        return None, f"{origem} descartado por ser igual a container-title"
+        return None, f"{origem} - descartado por ser igual a container-title"
     
     return publisher, origem
 
@@ -235,10 +235,15 @@ def obterAutorABNT(soup: BeautifulSoup, dadosSite, nomeSite: str | None = None, 
             'admin', 'administrator', 'root', 'system', 'sistema', 'webmaster', 'cms', 'wordpress', 'blogger',
             'none', 'null', 'nil', 'na', 'not applicable', 'unknown', 'desconhecido', 'undefined', 'indefinido',
             'teste', 'test', 'author', 'autor', 'editor', 'writer', 'staff', 'contributor', 'contribuidor', 'colaborador',
-            'anonymous', 'anon', 'anonimo', 'user', 'usuario', 'guest', 'visitante', 'convidado', 'profile', 'perfil',
-            'membro', 'member', 'site', 'website', 'homepage', 'web'
+            'contribuidores', 'anonymous', 'anon', 'anonimo', 'user', 'usuario', 'guest', 'visitante', 'convidado', 'profile', 
+            'perfil', 'membro', 'member', 'site', 'website', 'homepage', 'web'
         }
         if provavelNomeAutor.lower() in blacklist_exata: return True
+
+        nomeAutorRepartido = provavelNomeAutor.split()
+
+        for trechoNome in nomeAutorRepartido:
+            if trechoNome.lower() in blacklist_exata: return True
 
         return False
 
@@ -381,8 +386,9 @@ def obterAutorABNT(soup: BeautifulSoup, dadosSite, nomeSite: str | None = None, 
 
     return autor, fontes_autor
 
-        
-def obterContainerTitleABNT(soup: BeautifulSoup, dadosJSONSite, tipoCitacao: TipoCitacao):
+_TIPOS_NO_SITE = {"WebSite", "Blog", "Organization"}
+
+def obterContainerTitleABNT(soup: BeautifulSoup, dadosJSONSite, tipoCitacao: TipoCitacao, url=''):
     '''Essa função obtém o título da obra maior que contém o item citado. 
     O que ela guarda depende do tipo:
 
@@ -394,38 +400,23 @@ def obterContainerTitleABNT(soup: BeautifulSoup, dadosJSONSite, tipoCitacao: Tip
 
     if tipoCitacao in ('thesis', 'report'):
         return None, "não cabe ao conteúdo coletado"
-    elif tipoCitacao == 'article-journal':
-        metaCitJournalTitle = soup.find('meta', attrs={'name': 'citation_journal_title'})
-        if metaCitJournalTitle:
-            return metaCitJournalTitle.get('content'), "meta[name='citation_journal_title']"
+
+    dados = dadosJSONSite if isinstance(dadosJSONSite, dict) else {}
+    parteDeMetadado = (_nomeSemURL(dados.get("isPartOf")), "JSON-LD:isPartOf")
     
-    if dadosJSONSite:
-        nomeSiteDados = dadosJSONSite.get('publisher')
+    if tipoCitacao == 'article-journal':
+        candidatos = [_metaComOrigem(soup, 'citation_journal_title', 'prism.publicationName'), parteDeMetadado]
+    else:
+        nomeNo = dados.get("name") if _typeParaNo(dados) & _TIPOS_NO_SITE else None
+        candidatos = [
+            _metaComOrigem(soup, 'og:site_name', 'application-name'),
+            parteDeMetadado,
+            (_nome(dados.get("publisher")), "JSON-LD:publisher"),
+            (nomeNo, "JSON-LD:name (nó de site)"),
+            (obterDominio(url), "domínio da URL"),
+        ]
 
-        if isinstance(nomeSiteDados, str) and nomeSiteDados.strip():
-            return nomeSiteDados.strip(), "JSON-LD:publisher"
-
-        if isinstance(nomeSiteDados, list):
-            nomeSiteDados = nomeSiteDados[0] if nomeSiteDados else None
-            return (nomeSiteDados.strip(), "JSON-LD:publisher") if nomeSiteDados.strip() else (None, "ausente")
-
-        if isinstance(nomeSiteDados, dict):
-            publisherName = nomeSiteDados.get('name')
-            if publisherName:
-                return publisherName, "JSON-LD:publisher.name"
-            
-        if dadosJSONSite.get('name'):
-            return dadosJSONSite.get('name'), "JSON-LD:name"
-    
-    meta_site = soup.find("meta", property="og:site_name")
-
-    if meta_site:
-        nome_site = meta_site.get("content")
-        return nome_site, "meta[og:site_name.content]"
-
-    #Se nenhuma parte acima encontrar valor 
-    # (um caso hipotético e provavelmente impossível de ocorrer)...
-    return None, "ausente"
+    return next(((valor, origem) for valor, origem in candidatos if valor), (None, "ausente"))
     
 def obterAnoPublicacao(dadosJSONSite, soup: BeautifulSoup):
     if dadosJSONSite:

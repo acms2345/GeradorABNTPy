@@ -89,7 +89,7 @@ def obterDadosABNTComFontes(soup: BeautifulSoup,
 
     tipoCitacao, origemTipoCitacao = obterTipoCitacao(dadosSite, soup, doiObtido=doi, tipoSolicitado=tipoCitacaoSolicitado)
     tituloCompleto, origemTituloCompleto = obterTituloABNT(soup, dadosSite)
-    nomeSite, origemNomeSite = obterContainerTitleABNT(soup=soup, dadosJSONSite=dadosSite, tipoCitacao=tipoCitacao)
+    nomeSite, origemNomeSite = obterContainerTitleABNT(soup=soup, dadosJSONSite=dadosSite, tipoCitacao=tipoCitacao, url=urlSite)
     publicadorArtigo, origemPublicadorArtigo = obterPublicadorArtigo(soup=soup, containerTitle=nomeSite, dadosJSONLDSite=dadosSite, tipo=tipoCitacao)
     anoPublicacao, origemAnoPublicacao = obterAnoPublicacao(dadosSite, soup)
     autor, origemAutor = obterAutorABNT(soup, dadosSite, nomeSite, urlSite)
