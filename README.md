@@ -76,6 +76,22 @@ Para aqueles que apenas querem testar a criação das referências, **há a demo
 O sistema atualmente tem uma base mais apropriada para o uso de pastas (você pode, por exemplo, separar referências entre as "pastas" 'quimica' e 'biologia'), mas ainda não conta com um sistema de salvamento local dessas. Há a função `limparPasta()`, mas é apenas feito o gerenciamento de memória dos dados.
 
 ## Limitações conhecidas
+- Um erro quanto a própria norma vigente que está ocorrendo é o seguinte:
+    
+    A NBR 6023-2025 diz que:
+    > "As referências, ordenadas em uma única lista, devem ser padronizadas quanto ao recurso [...]. **Isso não se aplica às obras sem indicação de autoria, ou de responsabilidade, cujo elemento de entrada seja o próprio título, já destacado pelo uso de letras maiúsculas na primeira palavra, incluindo artigo (definido ou indefinido) e palavra monossilábica iniciais (se houver)**." - Seção 6.7
+    
+    Porém, atualmente o Gerador não funciona assim.
+
+    Por exemplo, ao obter a referência da Wikipedia, site esse que frequentemente não tem um único autor definido, a referência gerada é algo semelhante a:
+    ```html
+    ASSOCIAÇÃO BRASILEIRA DE NORMAS TÉCNICAS. <b>Wikimedia Foundation, Inc.</b>. 2005. Disponível em: https://pt.wikipedia.org/wiki/Associa%C3%A7%C3%A3o_Brasileira_de_Normas_T%C3%A9cnicas. Acesso em: 29 dez. 2026.
+    ```
+    Enquanto, de acordo com a norma, deveria ser algo como:
+    ```html
+    ASSOCIAÇÃO Brasileira de Normas Técnicas. <b>Wikimedia Foundation, Inc.</b>. 2005. Disponível em: https://pt.wikipedia.org/wiki/Associa%C3%A7%C3%A3o_Brasileira_de_Normas_T%C3%A9cnicas. Acesso em: 29 dez. 2026.
+    ```
+    Mas, como isso é um erro no arquivo do Ibict, prefiri não alterá-lo e deixar essa falha apenas como conhecida.
 - Alguns sites, como Gov.br, IBGE e outros não podem ser acessados pelo sistema por bloqueio de acesso de robôs.
 - Atualmente, o algoritmo apenas faz o formato de referência para sites e posts online (HTML). Sites que geram seu HTML via JavaScript não podem ser lidos.
 
