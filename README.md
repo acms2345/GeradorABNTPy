@@ -18,21 +18,21 @@ GeradorABNTPy
 ├── pyproject.toml
 ├── README.md
 ├── LICENSE
-├── play.py
+├── play.py                 # Arquivo para testes da biblioteca
 ├── .gitignore
 └── geradorabnt/
-    ├── __init__.py
-    ├── core.py
-    └── ibict-abnt.csl
+    ├── __init__.py         # Exporta as funções do pacote
+    ├── bibliographies.py   # Contém as funções `citacaoInLine`, `citacaoRef`, `criarBibliografia` e `limparPasta`.
+    ├── tiposCitacao.py     # Contém a lista dos tipos de citação tratados (utilitário para outros arquivos)
+    ├── ibict-abnt.csl      # O arquivo CSL que estrutura as referências e citações
+    └── extracao/           # Conjunto de arquivos responsáveis pela coleta dos dados
+        ├── __init__.py     # Contém as funções `obterDadosABNT` e `obterDadosABNTComFontes`, e as exporta
+        ├── obterDados.py   # Contém as subfunções responsáveis por coletar cada informação
+        └── utils.py        # Contém funções utilitárias internas.
 ```
 
 > Está sendo usado o arquivo CSL (Citation Style Language) feito pelo Instituto Brasileiro de Informação em Ciência e Tecnologia (Ibict) para organizar a citação no formato ABNT; arquivo este que está sob a licença CC BY-SA 3.0 e que foi modificado em poucas linhas quanto a delimitadores de informação para garantir melhor estruturação da citação.
 [Link para o estilo ABNT aqui](https://www.zotero.org/styles?q=id%3Ainstituto-brasileiro-de-informacao-em-ciencia-e-tecnologia-abnt).
-
-Eis a descrição dos principais arquivos:
-- `ibict-abnt.csl`: O arquivo criado pelo Ibict, que foi mencionado anteriormente. 
-- `geradorabnt/core.py`: O "coração" do sistema. Ele possui todas as funções necessárias para a extração web e a montagem das citações.
-- `play.py`: Um código para testes e exemplificação de uso do arquivo.
 
 
 ### "Como usar o código?"
@@ -52,7 +52,7 @@ import requests
 from bs4 import BeautifulSoup
 
 
-from geradorabnt import limparPasta #Opcional, a depender do uso
+from geradorabnt import limparPasta, obterDadosABNTComFontes #Opcional, a depender do uso
 ```
 > **As importações do módulo `requests` e da biblioteca `bs4` são necessárias**, já que as funções do `geradorabnt` apenas recebem os dados do site já coletados pelo BS4. 
 
@@ -60,7 +60,16 @@ from geradorabnt import limparPasta #Opcional, a depender do uso
 
 Para conferir um fluxo completo de uso, recomendo olhar a estrutura do arquivo `play.py`.
 
-Ou, para aqueles que apenas querem testar a criação das referências, **há a demonstração online do código** em [https://acms2345.github.io/demos/geradorabnt](https://acms2345.github.io/demos/geradorabnt).
+Explicando as principais funções:
+
+| Nome da função  | O que ela faz |
+| --------------  | ------------- |
+| `obterDadosABNT`| Faz a coleta dos dados do site, e os retorna em dicionário (já no formato para ser usado na função `citacaoInLine`). |
+| `obterDadosABNTComFontes` | Faz a mesma coleta de `obterDadosABNT`, mas retorna dois dicionários: um com os valores, e outro com a origem de cada valor na página (ex.: JSON-LD, metadados Highwire). |
+| `citacaoInLine` | Ao receber os dados retornados pelas funções de obtenção, gera a chamada (citação de corpo de texto). |
+| `citacaoRef` | Depois da função `citacaoInLine` ter sido executada, gera a referência bibliográfica da fonte. |
+
+Para aqueles que apenas querem testar a criação das referências, **há a demonstração online do código** em [https://acms2345.github.io/demos/geradorabnt](https://acms2345.github.io/demos/geradorabnt).
 
 ### Sistema de pastas
 
