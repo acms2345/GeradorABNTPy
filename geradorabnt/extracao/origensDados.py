@@ -1,0 +1,8 @@
+ORIGEM_FALLBACK_PADRAO = "fallback"
+DADO_AUSENTE = "ausente"
+ORIGEM_H1 = "<h1>"
+ORIGEM_USUARIO = "dado alterado pelo usuário"
+ORIGEM_DOMINIO = "domínio da URL"
+ORIGEM_PRESUNCAO_DOI = "presumido pela presença do DOI"
+ORIGEM_TITLE = "<title>"
+ORIGEM_NOMEDOSITE = "nome do site"

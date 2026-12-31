@@ -1,4 +1,5 @@
-from geradorabnt import citacaoInLine, citacaoRef, obterDadosABNTComFontes
+from geradorabnt import citacaoInLine, citacaoRef, obterDadosABNTComFontes, gerarAvisos
+# from geradorabnt.extracao.avisos import Aviso
 from citeproc import formatter
 import requests
 import re
@@ -42,6 +43,10 @@ while True:
             print("ORIGEM DOS DADOS:")
             for chave, valor in dadosOrigem.items():
                 print(f"{chave}: {valor}")
+
+            print("AVISOS QUANTO A COLETA DOS DADOS:")
+            for aviso in gerarAvisos(dados=dadosABNT, fontes=dadosOrigem):
+                print(f"'{aviso.campo}': {aviso.codigo} ({aviso.gravidade})")
 
         else:
             print(f"Erro ao ler fonte. Código do erro: {doc.status_code}")

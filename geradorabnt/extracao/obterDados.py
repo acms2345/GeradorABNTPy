@@ -7,6 +7,7 @@ from urllib.parse import urlparse
 
 from .utils import _metaComOrigem, _nome, _nomeSemURL, _typeParaNo, obterDominio
 from ..tiposCitacao import TIPOS_CITACAO, TipoCitacao
+from . import origensDados
 
 def obterDOI(soup: BeautifulSoup, dadosJSONLDSite):
     def verificarDOIdeStr(texto):
@@ -43,14 +44,14 @@ def obterDOI(soup: BeautifulSoup, dadosJSONLDSite):
     if metadadoDOI:
         return metadadoDOI.get('content'), "meta[name='citation_doi']"
 
-    return None, "ausente"
+    return None, origensDados.DADO_AUSENTE
 
 def obterVolumeArtigo(soup: BeautifulSoup):
     metaCitVolume = soup.find('meta', attrs={'name': 'citation_volume'})
     if metaCitVolume is not None:
         return metaCitVolume.get('content'), "meta[name='citation_volume']"
 
-    return None, "ausente"
+    return None, origensDados.DADO_AUSENTE
 
 def obterPublicadorArtigo(soup, containerTitle, dadosJSONLDSite, tipo=None):
     candidatos = []
@@ -66,7 +67,7 @@ def obterPublicadorArtigo(soup, containerTitle, dadosJSONLDSite, tipo=None):
     candidatos.append(_metaComOrigem(soup, "citation_publisher", "publisher",
                             "DC.publisher", "dc.publisher"))
 
-    publisher, origem = next(((valor, fonte) for valor, fonte in candidatos if valor), (None, "ausente"))
+    publisher, origem = next(((valor, fonte) for valor, fonte in candidatos if valor), (None, origensDados.DADO_AUSENTE))
 
     if (publisher and containerTitle
             and publisher.strip().casefold() == containerTitle.strip().casefold()):
@@ -113,7 +114,7 @@ def obterTipoCitacao(dadosJSONSite, soup: BeautifulSoup, doiObtido: str | None=N
         return "article-journal", "presumido pela presença do DOI"
     
 
-    return 'webpage', "fallback" #Fallback padrão
+    return 'webpage', origensDados.ORIGEM_FALLBACK_PADRAO 
 
 def obterTituloABNT(soup: BeautifulSoup, dadosJSONSite):
     metaCitTitle = soup.find('meta', attrs={'name': 'citation_title'})
@@ -125,10 +126,10 @@ def obterTituloABNT(soup: BeautifulSoup, dadosJSONSite):
         if dadosJSONSite.get('headline'):
             return dadosJSONSite.get('headline'), "JSON-LD:headline"
     if soup.find('h1'):
-        return (soup.find('h1')).get_text(), "<h1>"
+        return (soup.find('h1')).get_text(), origensDados.ORIGEM_H1
     
     #Se tudo falhar...
-    return (soup.title).get_text(), "<title>"
+    return (soup.title).get_text(), origensDados.ORIGEM_TITLE
 
 def obterAutorABNT(soup: BeautifulSoup, dadosSite, nomeSite: str | None = None, urlSite: str | None = None):
     """Essa função deve retornar o que o ibict-abnt.csl espera:
@@ -416,7 +417,7 @@ def obterContainerTitleABNT(soup: BeautifulSoup, dadosJSONSite, tipoCitacao: Tip
             (obterDominio(url), "domínio da URL"),
         ]
 
-    return next(((valor, origem) for valor, origem in candidatos if valor), (None, "ausente"))
+    return next(((valor, origem) for valor, origem in candidatos if valor), (None, origensDados.DADO_AUSENTE))
     
 def obterAnoPublicacao(dadosJSONSite, soup: BeautifulSoup):
     if dadosJSONSite:
@@ -460,4 +461,4 @@ def obterAnoPublicacao(dadosJSONSite, soup: BeautifulSoup):
             continue
         
     #Se tudo falhar...
-    return None, "ausente"
+    return None, origensDados.DADO_AUSENTE

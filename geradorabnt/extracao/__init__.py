@@ -4,8 +4,9 @@ from datetime import date
 from ..tiposCitacao import TipoCitacao
 from .utils import carregarJSONLD
 from .obterDados import obterDOI, obterAnoPublicacao, obterAutorABNT, obterContainerTitleABNT, obterPublicadorArtigo, obterTipoCitacao, obterTituloABNT, obterVolumeArtigo
+from .avisos import gerarAvisos
 
-__all__ = ["obterDadosABNT", "obterDadosABNTComFontes"]
+__all__ = ["obterDadosABNT", "obterDadosABNTComFontes", "gerarAvisos"]
 
 
 def obterDadosABNT(soup: BeautifulSoup, 
