@@ -1,5 +1,4 @@
 from geradorabnt import citacaoInLine, citacaoRef, obterDadosABNTComFontes, gerarAvisos
-# from geradorabnt.extracao.avisos import Aviso
 from citeproc import formatter
 import requests
 import re
